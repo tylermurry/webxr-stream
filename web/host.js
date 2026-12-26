@@ -31,8 +31,12 @@ function streamHost(cfg) {
 
   // ---- fake WebXR ----
   let ws, pose = null, session = null, canvas = null, width = 0, height = 0, inVR = false, waiting = [], offer = null, inputs = {};
-  let scale = 1, clock = null, fps = cfg.fps, rate = Math.min(cfg.mbps ?? 200, 200); // Mbps
-  const say = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
+  let scale = 1, clock = null, fps = cfg.fps, rate = Math.min(cfg.mbps ?? 200, cfg.firstMbps ?? 200); // Mbps
+  const say = o => {
+    if (cfg.open && o.type === "log") console.info(`[webxr-stream] ${o.text}`);
+    if (cfg.open && (o.type === "log" || o.type === "telemetry")) return; // meant for the terminal
+    if (ws?.readyState === 1) ws.send(JSON.stringify(o));
+  };
   const eyeW = () => Math.round(width / 2 * scale / 16) * 16, eyeH = () => Math.round(height * scale / 16) * 16;
   const event = (type, extra) => Object.assign(new Event(type), extra);
 
@@ -392,7 +396,7 @@ function streamHost(cfg) {
   // ---- bitrate: as much as fits without adding lag ----
   // The headset reports when each picture landed and how long it took to decode. When either starts taking longer
   // than it did at its best, a queue is forming, so we back off before it is seen as lag. Otherwise we creep up.
-  const FLOOR = 10, CEILING = cfg.mbps ?? 300, START = Math.min(200, CEILING);
+  const FLOOR = 10, CEILING = cfg.mbps ?? 300, START = Math.min(cfg.firstMbps ?? 200, CEILING);
   const LOW = Math.min(20, CEILING), ENOUGH = Math.min(25, CEILING); // below LOW the picture gets smaller; from ENOUGH one cut doesn't do that again
   const middle = list => list.length ? list.sort((a, b) => a - b)[list.length >> 1] : null;
   class Delay { // how much longer than its recent best something takes
@@ -502,7 +506,7 @@ function streamHost(cfg) {
   let poses = 0;
 
   function connect() {
-    ws = new WebSocket(`${cfg.ws}host?k=${cfg.token}`);
+    ws = cfg.open ? cfg.open() : new WebSocket(`${cfg.ws}host?k=${cfg.token}`); // a published game has its own way to reach the headset
     ws.binaryType = "arraybuffer";
     ws.onopen = () => card();
     ws.onclose = e => { leave(); if (e.code !== 4000) setTimeout(connect, 1000); };
@@ -545,6 +549,7 @@ function streamHost(cfg) {
     if (!box.isConnected) document.body.append(box);
     if (session && canvas) canvas.setAttribute("data-webxr-stream", "");
     style.textContent = session ? "canvas[data-webxr-stream]{display:none!important}" : ""; // showing the huge picture here too would cost speed
+    box.hidden = !!cfg.open && ws?.readyState !== 1; // the code is on the screen instead
     box.textContent = text || (session ? `Playing on the headset${stats ? ` · ${stats.shown} pictures/s · ${stats.lag} ms lag · ${Math.round(rate)} Mbps${scale < 1 ? ` · ${scale * 100}% size` : ""}` : ""}` : inVR ? "Starting VR…" : "Ready. Put on the headset and press Enter VR.");
   }
   addEventListener("DOMContentLoaded", () => card());
@@ -562,7 +567,7 @@ function streamHost(cfg) {
           this.stopped = stop; }
         return true;
       } });`], { type: "text/javascript" }));
-    const worker = new Worker(URL.createObjectURL(new Blob([`let ws; const go = () => { ws = new WebSocket(${JSON.stringify(`${cfg.ws}host-audio?k=${cfg.token}`)}); ws.onclose = e => { if (e.code !== 4000) setTimeout(go, 1000); }; }; go();
+    const worker = cfg.open ? { postMessage(port) { port.onmessage = m => ws?.sound?.(m.data); } } : new Worker(URL.createObjectURL(new Blob([`let ws; const go = () => { ws = new WebSocket(${JSON.stringify(`${cfg.ws}host-audio?k=${cfg.token}`)}); ws.onclose = e => { if (e.code !== 4000) setTimeout(go, 1000); }; }; go();
       onmessage = e => { e.data.onmessage = m => { if (ws.readyState === 1 && ws.bufferedAmount < 100000) ws.send(m.data); }; };`], { type: "text/javascript" })));
     const connectNode = AudioNode.prototype.connect, disconnectNode = AudioNode.prototype.disconnect, taps = new WeakMap();
     let nextId = (Math.random() * 1e6 | 0) * 1000; // unique across page reloads

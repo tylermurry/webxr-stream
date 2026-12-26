@@ -1,4 +1,5 @@
 // Runs in the headset's browser: sends head and controller movement, shows the pictures that come back, plays the sound.
+const published = window.webxrStreamSignal; // set on the page of a published game, which pairs without a server
 const $ = id => document.getElementById(id);
 let ws, gameUp = false, replaced = false, session = null, begin = null, note = "", playing = false; // playing: pictures are arriving
 let version = null, codecs = [], decoder = null, config = null, needKey = true, ready = [], waits = [], done = 0, id = 0, sources = [], lags = [], decodes = [], freeze = 0, lastShown = 0, shown = 0, shape = null, askFps = null, wantFps = 90, usualFps = 90, fps = 72;
@@ -9,11 +10,13 @@ const round = (m, p = 5) => Array.from(m, v => +v.toFixed(p));
 
 function ui(text) {
   $("enter").disabled = ws?.readyState !== 1 || !!session || !navigator.xr;
+  if (published && ws?.readyState !== 1 && !text) return; // the pairing text stays
   $("status").textContent = text || (!navigator.xr ? "This browser has no WebXR. Open this page in your headset's browser." : replaced ? "This page is open in another tab." : ws?.readyState !== 1 ? "Connecting to your computer…" : session ? (playing ? "Playing in VR" : note) : gameUp ? "Your game is ready." : "Connected. The game is opening on your computer.");
 }
 
 const socket = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/`;
 async function connect() {
+  if (published) return find();
   let paired, build;
   try { ({ paired, build } = await (await fetch("/pair", { cache: "no-store" })).json()); } catch { ui(); return setTimeout(connect, 1000); }
   if (version && build !== version) return location.reload(); // the computer was updated while this page was open
@@ -26,8 +29,33 @@ async function connect() {
   ws.onclose = e => { gameUp = false; replaced = e.code === 4000; note = "Connection lost. Reconnecting…"; ui(); if (!replaced) setTimeout(connect, 1000); };
   ws.onmessage = e => typeof e.data === "string" ? message(JSON.parse(e.data)) : picture(e.data);
 }
+// Published games: look for the computer this headset knows, or use the code that was typed.
+function find(code) {
+  const known = streamLink.paired();
+  ws = null;
+  $("pair").hidden = false; $("enter").hidden = true;
+  if (!code && !known) { $("status").textContent = "Open the game on your computer, choose “Play on headset” and type the code here."; return $("code").focus(); }
+  const link = ws = streamLink.headset({ signal: published, app: new URL("./", location.href).href, code });
+  $("status").textContent = code ? "Connecting…" : "Looking for your computer. Open the game there and choose “Play on headset”, or type a new code.";
+  link.onopen = () => { $("pair").hidden = true; $("enter").hidden = false; ui(); };
+  link.onmessage = e => typeof e.data === "string" ? message(JSON.parse(e.data)) : picture(e.data);
+  link.onsound = data => hear?.(data);
+  link.onclose = ({ reason }) => {
+    if (ws !== link) return; // a newer try took over
+    gameUp = false; playing = false; note = "Connection lost. Reconnecting…";
+    if (reason === "code" || (reason === "network" && code)) { ws = null; $("status").textContent = reason === "code" ? "No computer is showing that code. Check it and try again." : "Found your computer, but couldn't connect. Check that both are on the same Wi-Fi, and not a guest network."; return; }
+    setTimeout(() => ws === link && find(), 1000);
+  };
+}
 $("pair").onsubmit = async e => {
   e.preventDefault();
+  if (published) {
+    const code = $("code").value.replace(/\D/g, ""), old = ws;
+    $("code").value = "";
+    if (code.length !== 6) return $("status").textContent = "The code has 6 digits.";
+    find(code);
+    return old?.close();
+  }
   const answer = await fetch("/pair", { method: "POST", body: $("code").value.replace(/\D/g, "") }).catch(() => null);
   $("code").value = "";
   if (answer?.ok) connect();
@@ -36,6 +64,7 @@ $("pair").onsubmit = async e => {
 function message(m) {
   if (m.type === "peer") { gameUp = m.up; playing = false; note = m.up ? "Starting your game…" : "Waiting for the game…"; ui(); if (m.up) begin?.(); }
   else if (m.type === "ready") { setShape(m.shape); makeDecoder(); }
+  else if (m.type === "room") streamLink.remember(m.room);
   else if (m.type === "settings") { wantFps = m.fps; if (m.usual) usualFps = m.fps; askFps?.(); }
   else if (m.type === "note") { note = m.text; ui(m.text); }
   else if (m.type === "ended") session?.end();
@@ -171,7 +200,7 @@ const lens = p => [p[0], p[5], p[8], p[9]];
 const turnBetween = (was, is) => { const o = new Float32Array(9); for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) o[c * 3 + r] = was[r * 4] * is[c * 4] + was[r * 4 + 1] * is[c * 4 + 1] + was[r * 4 + 2] * is[c * 4 + 2]; return o; };
 
 // ---- sound ----
-let audio = null;
+let audio = null, hear = null;
 async function startSound() {
   if (audio) return audio.resume();
   audio = new AudioContext({ latencyHint: "interactive" });
@@ -205,8 +234,8 @@ async function startSound() {
     } });`;
   await audio.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
   const player = new AudioWorkletNode(audio, "stream-play", { numberOfInputs: 0, outputChannelCount: [2] }), ch = new MessageChannel();
-  const worker = new Worker(URL.createObjectURL(new Blob([`onmessage = e => { const out = e.data; const go = () => { const ws = new WebSocket("${socket}headset-audio"); ws.binaryType = "arraybuffer"; ws.onmessage = m => { if (typeof m.data !== "string") out.postMessage(m.data, [m.data]); }; ws.onclose = c => { if (c.code !== 4000) setTimeout(go, 1000); }; }; go(); };`], { type: "text/javascript" })));
-  worker.postMessage(ch.port1, [ch.port1]);
+  if (published) hear = data => ch.port1.postMessage(data, [data]);
+  else new Worker(URL.createObjectURL(new Blob([`onmessage = e => { const out = e.data; const go = () => { const ws = new WebSocket("${socket}headset-audio"); ws.binaryType = "arraybuffer"; ws.onmessage = m => { if (typeof m.data !== "string") out.postMessage(m.data, [m.data]); }; ws.onclose = c => { if (c.code !== 4000) setTimeout(go, 1000); }; }; go(); };`], { type: "text/javascript" }))).postMessage(ch.port1, [ch.port1]);
   player.port.postMessage(ch.port2, [ch.port2]);
   player.connect(audio.destination);
 }

@@ -20,13 +20,13 @@ export const defaults = {
   chrome: null, // path to Chrome
 };
 
-function check(o) {
+export const tidy = o => ({ ...o, click: [o.click ?? []].flat().filter(Boolean).join(", ") || null });
+export function check(o) {
   if (!Number.isInteger(o.port) || o.port < 1 || o.port > 65535) throw Error(`"port" must be a whole number from 1 to 65535`);
   for (const k of ["mbps", "scale", "fps"]) if (!(k === "mbps" && o[k] === null) && (!Number.isFinite(o[k]) || o[k] <= 0)) throw Error(`"${k}" must be a number above 0`);
   if (!["auto", "hevc", "h264"].includes(o.codec)) throw Error(`"codec" must be "auto", "hevc" or "h264"`);
   if (o.enter != null && typeof o.enter !== "string") throw Error(`"enter" must be a CSS selector`);
   if (o.click != null && ![o.click].flat().every(s => typeof s === "string")) throw Error(`"click" must be a CSS selector or a list of them`);
-  findChrome(o.chrome); // a wrong path is better known now than when the headset connects
 }
 
 // One line for every few seconds of play, showing the worst of them where that matters.
@@ -37,9 +37,11 @@ function summary(list) {
 }
 
 export async function start(url, options = {}) {
-  const o = { ...defaults, ...options }, log = m => console.log(`  [webxr-stream] ${m}`);
+  let o = { ...defaults, ...options };
+  const log = m => console.log(`  [webxr-stream] ${m}`);
   check(o);
-  o.click = [o.click ?? []].flat().filter(Boolean).join(", ") || null;
+  findChrome(o.chrome); // a wrong path is better known now than when the headset connects
+  o = tidy(o);
   let game = null, waiting = false, opening = null, stopped = false, last = null, recent = [];
   const tell = text => relay.toHeadset({ type: "note", text }), pause = ms => new Promise(r => setTimeout(r, ms));
   async function open() {

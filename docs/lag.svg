@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 302" width="960" height="302" role="img" aria-label="Lag budget of about 80 milliseconds: 26 encode, 20 network, 7 decode, 27 everything else." font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="16" fill="#1b1f23">
+<defs><marker id="o" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c2410c"/></marker><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d4ed8"/></marker><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#59636e"/></marker></defs>
+<rect x="1" y="1" width="958" height="300" rx="14" fill="#fff" stroke="#d5dae0"/>
+<text x="50" y="44" font-size="20" fill="#1b1f23" text-anchor="start" font-weight="700">From turning your head to seeing it: about 80 ms</text>
+<rect x="50" y="96" width="287" height="64" fill="#e8eaed"/><text x="195.125" y="134" font-size="18" fill="#1b1f23" text-anchor="middle" font-weight="700">27 ms</text>
+<text x="195.125" y="86" font-size="15" fill="#1b1f23" text-anchor="middle" font-weight="600">Everything else</text>
+<rect x="340" y="96" width="276" height="64" fill="#1d4ed8"/><text x="480.0" y="134" font-size="18" fill="#fff" text-anchor="middle" font-weight="700">26 ms</text>
+<text x="480.0" y="86" font-size="15" fill="#1b1f23" text-anchor="middle" font-weight="600">Encode</text>
+<rect x="620" y="96" width="212" height="64" fill="#4f7df0"/><text x="727.25" y="134" font-size="18" fill="#fff" text-anchor="middle" font-weight="700">20 ms</text>
+<text x="727.25" y="86" font-size="15" fill="#1b1f23" text-anchor="middle" font-weight="600">Network</text>
+<rect x="835" y="96" width="72" height="64" fill="#a9c1fb"/><text x="872.375" y="134" font-size="15" fill="#1b1f23" text-anchor="middle" font-weight="700">7 ms</text>
+<text x="872.375" y="86" font-size="15" fill="#1b1f23" text-anchor="middle" font-weight="600">Decode</text>
+<text x="50" y="190" font-size="14" fill="#59636e" text-anchor="start" font-weight="400">Movement travels to the computer, the</text>
+<text x="50" y="208" font-size="14" fill="#59636e" text-anchor="start" font-weight="400">game draws, and the picture waits its</text>
+<text x="50" y="226" font-size="14" fill="#59636e" text-anchor="start" font-weight="400">turn on the headset’s screen</text>
+<text x="345" y="190" font-size="14" fill="#59636e" text-anchor="start" font-weight="400">The Mac’s video chip</text>
+<text x="345" y="208" font-size="14" fill="#59636e" text-anchor="start" font-weight="400">compresses the picture</text>
+<text x="625" y="190" font-size="14" fill="#59636e" text-anchor="start" font-weight="400">Computer to router</text>
+<text x="625" y="208" font-size="14" fill="#59636e" text-anchor="start" font-weight="400">to headset, and back</text>
+<text x="835" y="190" font-size="14" fill="#59636e" text-anchor="start" font-weight="400">The headset</text>
+<text x="835" y="208" font-size="14" fill="#59636e" text-anchor="start" font-weight="400">unpacks it</text>
+<path d="M50 252H910" stroke="#d5dae0"/><text x="50" y="280" font-size="15.5" fill="#1b1f23" text-anchor="start" font-weight="400">Looking around doesn’t wait for all that. The headset shifts every picture to where your head is at the last moment.</text>
+
+</svg>

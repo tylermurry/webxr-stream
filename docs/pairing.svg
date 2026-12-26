@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 424" width="960" height="424" role="img" aria-label="The same six-digit code pairs the headset in development, through a server on your computer, and after publishing, directly." font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="16" fill="#1b1f23">
+<defs><marker id="o" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c2410c"/></marker><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d4ed8"/></marker><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#59636e"/></marker></defs>
+<rect x="1" y="1" width="958" height="422" rx="14" fill="#fff" stroke="#d5dae0"/>
+<rect x="24" y="24" width="444" height="376" rx="10" fill="#f6f8fa" stroke="#d5dae0" stroke-width="1.5" />
+<text x="48" y="60" font-size="20" fill="#1b1f23" text-anchor="start" font-weight="700">While you build</text>
+<text x="48" y="82" font-size="15" fill="#59636e" text-anchor="start" font-weight="400">vite dev</text>
+<rect x="492" y="24" width="444" height="376" rx="10" fill="#f6f8fa" stroke="#d5dae0" stroke-width="1.5" />
+<text x="516" y="60" font-size="20" fill="#1b1f23" text-anchor="start" font-weight="700">After you publish</text>
+<text x="516" y="82" font-size="15" fill="#59636e" text-anchor="start" font-weight="400">vite build, then any static host</text>
+<g transform="translate(48 120) scale(0.9)"><rect x="14" y="0" width="132" height="86" rx="7" fill="#1b1f23"/><rect x="20" y="6" width="120" height="74" rx="2" fill="#dbe7ff"/><path d="M20 80V62l28-24 22 18 26-30 44 36v18z" fill="#1d4ed8" opacity=".55"/><circle cx="46" cy="24" r="8" fill="#fff"/><path d="M0 88h160l-8 10H8z" fill="#8b949e"/></g>
+<g transform="translate(318 130) scale(0.86)"><path d="M8 40C-10 40-10 14 14 12M142 40c18 0 18-26-6-28" fill="none" stroke="#8b949e" stroke-width="8"/><path d="M26 4h98c14 0 22 10 22 24v18c0 16-10 26-24 26h-20c-10 0-14-14-27-14S58 72 48 72H28C14 72 4 62 4 46V28C4 14 12 4 26 4z" fill="#eef1f4" stroke="#1b1f23" stroke-width="3"/><g fill="#1b1f23"><rect x="32" y="22" width="9" height="26" rx="4.500"/><rect x="71" y="22" width="9" height="26" rx="4.500"/><rect x="110" y="22" width="9" height="26" rx="4.500"/></g></g>
+<rect x="47" y="226" width="150" height="46" rx="8" fill="#fff" stroke="#1b1f23" stroke-width="1.5" />
+<text x="122" y="258" font-size="26" fill="#1b1f23" text-anchor="middle" font-weight="700">482 913</text>
+<text x="122" y="292" font-size="14" fill="#59636e" text-anchor="middle" font-weight="400">in your terminal</text>
+<rect x="307" y="226" width="150" height="46" rx="8" fill="#fff" stroke="#1b1f23" stroke-width="1.5" />
+<text x="382" y="258" font-size="26" fill="#1b1f23" text-anchor="middle" font-weight="700">482 913</text>
+<text x="382" y="292" font-size="14" fill="#59636e" text-anchor="middle" font-weight="400">typed on the headset</text>
+<path d="M200 249H300" fill="none" stroke="#1b1f23" stroke-width="2.5" marker-end="url(#g)" stroke-dasharray="6 5"/>
+<path d="M206 164H306" fill="none" stroke="#1d4ed8" stroke-width="4" marker-end="url(#b)" />
+<path d="M306 184H206" fill="none" stroke="#c2410c" stroke-width="4" marker-end="url(#o)" />
+<text x="48" y="336" font-size="15" fill="#1b1f23" text-anchor="start" font-weight="400">The headset connects to a small server on your</text>
+<text x="48" y="356" font-size="15" fill="#1b1f23" text-anchor="start" font-weight="400">computer. Nothing leaves your network.</text>
+<g transform="translate(516 120) scale(0.9)"><rect x="14" y="0" width="132" height="86" rx="7" fill="#1b1f23"/><rect x="20" y="6" width="120" height="74" rx="2" fill="#dbe7ff"/><path d="M20 80V62l28-24 22 18 26-30 44 36v18z" fill="#1d4ed8" opacity=".55"/><circle cx="46" cy="24" r="8" fill="#fff"/><path d="M0 88h160l-8 10H8z" fill="#8b949e"/></g>
+<g transform="translate(786 130) scale(0.86)"><path d="M8 40C-10 40-10 14 14 12M142 40c18 0 18-26-6-28" fill="none" stroke="#8b949e" stroke-width="8"/><path d="M26 4h98c14 0 22 10 22 24v18c0 16-10 26-24 26h-20c-10 0-14-14-27-14S58 72 48 72H28C14 72 4 62 4 46V28C4 14 12 4 26 4z" fill="#eef1f4" stroke="#1b1f23" stroke-width="3"/><g fill="#1b1f23"><rect x="32" y="22" width="9" height="26" rx="4.500"/><rect x="71" y="22" width="9" height="26" rx="4.500"/><rect x="110" y="22" width="9" height="26" rx="4.500"/></g></g>
+<rect x="515" y="226" width="150" height="46" rx="8" fill="#fff" stroke="#1b1f23" stroke-width="1.5" />
+<text x="590" y="258" font-size="26" fill="#1b1f23" text-anchor="middle" font-weight="700">482 913</text>
+<text x="590" y="292" font-size="14" fill="#59636e" text-anchor="middle" font-weight="400">on the game’s page</text>
+<rect x="775" y="226" width="150" height="46" rx="8" fill="#fff" stroke="#1b1f23" stroke-width="1.5" />
+<text x="850" y="258" font-size="26" fill="#1b1f23" text-anchor="middle" font-weight="700">482 913</text>
+<text x="850" y="292" font-size="14" fill="#59636e" text-anchor="middle" font-weight="400">typed on the headset</text>
+<path d="M668 249H768" fill="none" stroke="#1b1f23" stroke-width="2.5" marker-end="url(#g)" stroke-dasharray="6 5"/>
+<path d="M674 164H774" fill="none" stroke="#1d4ed8" stroke-width="4" marker-end="url(#b)" />
+<path d="M774 184H674" fill="none" stroke="#c2410c" stroke-width="4" marker-end="url(#o)" />
+<text x="516" y="336" font-size="15" fill="#1b1f23" text-anchor="start" font-weight="400">A pairing server introduces the two. After</text>
+<text x="516" y="356" font-size="15" fill="#1b1f23" text-anchor="start" font-weight="400">that they talk directly, and it sees none of the game.</text>
+
+</svg>

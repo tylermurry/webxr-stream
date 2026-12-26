@@ -78,7 +78,7 @@ export interface StreamStats {
 }
 declare global {
   interface Window {
-    /** Only there while the game is opened by webxr-stream. `stats` is null until streaming starts. */
+    /** Only there while the game is opened for streaming. `stats` is null until streaming starts. */
     readonly webxrStream?: { readonly stats: StreamStats | null };
   }
 }
