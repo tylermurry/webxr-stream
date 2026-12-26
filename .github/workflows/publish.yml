@@ -1,11 +1,14 @@
 # Publishes a new version to npm on every push to main, raising the patch number by itself.
 # For a minor or major version, set it in package.json before pushing.
 # npm trusts this file by name (package settings > Trusted publishing), so there is no token. Renaming it breaks that.
+# The very first release is different, because npm can only trust a workflow once the package exists. It uses a
+# temporary NPM_TOKEN secret and waits for approval on npmjs.com. Delete the secret and the token after that.
 name: Publish to npm
 
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency: # one at a time, so two pushes can't pick the same version
   group: publish
@@ -17,6 +20,7 @@ permissions:
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main' # the manual button offers other branches too
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -36,12 +40,28 @@ jobs:
           if ! published=$(npm view "$name" version 2>error.log); then
             cat error.log
             grep -q E404 error.log || exit 1
-            echo "::warning::$name is not on npm yet, so nothing was published. Publish it once by hand, then add this workflow as its trusted publisher."
+            echo "first=yes" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$published" = "0.0.0-stage" ]; then
+            echo "::warning::The first release is waiting for approval on npmjs.com, under Staged Packages. Nothing was published."
             exit 0
           fi
           next=$(node .github/next-version.mjs "$(node -p 'require("./package.json").version')" "$published")
           npm version "$next" --no-git-tag-version --allow-same-version
           echo "next=$next" >> "$GITHUB_OUTPUT"
+
+      - name: Stage the first release
+        if: steps.version.outputs.first
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::warning::This package is not on npm yet and there is no NPM_TOKEN secret, so nothing was published."
+            exit 0
+          fi
+          npx --yes npm@^11.15.0 stage publish --access public
+          echo "::notice::Now approve the release on npmjs.com, under Staged Packages."
 
       - name: Publish
         if: steps.version.outputs.next
