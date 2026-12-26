@@ -1,0 +1,63 @@
+# Publishes a new version to npm on every push to main, raising the patch number by itself.
+# For a minor or major version, set it in package.json before pushing.
+# npm trusts this file by name (package settings > Trusted publishing), so there is no token. Renaming it breaks that.
+name: Publish to npm
+
+on:
+  push:
+    branches: [main]
+
+concurrency: # one at a time, so two pushes can't pick the same version
+  group: publish
+  cancel-in-progress: false
+
+permissions:
+  contents: write # to push the new version number and its tag
+  id-token: write # to sign in to npm
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Check that the command starts
+        run: node src/cli.js --help
+
+      - name: Choose the version
+        id: version
+        run: |
+          name=$(node -p 'require("./package.json").name')
+          if ! published=$(npm view "$name" version 2>error.log); then
+            cat error.log
+            grep -q E404 error.log || exit 1
+            echo "::warning::$name is not on npm yet, so nothing was published. Publish it once by hand, then add this workflow as its trusted publisher."
+            exit 0
+          fi
+          next=$(node .github/next-version.mjs "$(node -p 'require("./package.json").version')" "$published")
+          npm version "$next" --no-git-tag-version --allow-same-version
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+
+      - name: Publish
+        if: steps.version.outputs.next
+        run: npm publish --access public
+
+      # Pushes made with the workflow's own token don't start workflows, so this can't loop.
+      - name: Save the version number
+        if: steps.version.outputs.next
+        env:
+          NEXT: ${{ steps.version.outputs.next }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git diff --cached --quiet || git commit -m "Release $NEXT"
+          git tag "v$NEXT"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          git push origin "v$NEXT"

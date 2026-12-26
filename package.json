@@ -14,6 +14,10 @@
   ],
   "author": "Tyler Murry",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tylermurry/webxr-stream.git"
+  },
   "type": "module",
   "exports": {
     ".": {
