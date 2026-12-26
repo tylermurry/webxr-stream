@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Headset speed test</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#f2f4f5);--soft:light-dark(#5b6570,#a3adb6);--line:light-dark(#d9dee2,#303840);--key:#ffd84a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:clamp(24px,5vw,56px) max(16px,4vw)}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0 0 12px}
+h2{font-size:22px;margin:36px 0 8px}
+p{max-width:66ch;margin:0 0 14px}
+.soft{color:var(--soft);font-size:15px}
+.sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:32px;margin:28px 0}
+.sides h2{margin-top:0}
+button,input{font:inherit;min-height:48px;border-radius:8px;border:1px solid var(--ink);padding:8px 18px;background:var(--bg);color:var(--ink)}
+button{background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
+form{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+#code{width:9em;font-size:22px;letter-spacing:.12em}
+#shown{display:inline-block;background:var(--key);color:#101418;font-size:clamp(44px,9vw,76px);font-weight:700;letter-spacing:.08em;line-height:1;padding:18px 24px;margin:8px 0 14px}
+#status{font-size:20px;font-weight:600;min-height:1.5em}
+progress{width:100%;height:10px;accent-color:var(--ink)}
+.wide{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:9px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:14px;color:var(--soft);font-weight:500;white-space:normal;vertical-align:bottom}
+th:first-child,td:first-child{text-align:left}
+.verdict{background:var(--key);color:#101418;padding:18px 20px;font-size:20px;font-weight:600}
+.verdict p{margin:0}
+#again{margin-bottom:24px}
+.wide{margin-bottom:20px}
+textarea{width:100%;height:190px;font:13px/1.4 ui-monospace,monospace;margin-top:12px;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:10px}
+</style>
+<main>
+  <h1>Headset speed test</h1>
+  <p>Sends made-up video pictures from a computer straight to a headset, 90 times a second, and measures how fast they arrive. Open this page on both, on the same Wi-Fi.</p>
+
+  <div id="choose" class="sides">
+    <section>
+      <h2>On the computer</h2>
+      <p>Use Chrome, and keep this window visible during the test.</p>
+      <button id="computer">Get a code</button>
+    </section>
+    <section>
+      <h2>On the headset</h2>
+      <form id="headset">
+        <input id="code" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}" placeholder="123456" aria-label="Code from the computer" required>
+        <button>Connect</button>
+      </form>
+    </section>
+  </div>
+
+  <div id="pair" hidden>
+    <p>On the headset, open this page and enter:</p>
+    <div id="shown"></div>
+  </div>
+  <p id="status" role="status"></p>
+  <button id="again" hidden>Start over</button>
+  <progress id="progress" max="1" value="0" aria-label="Test progress" hidden></progress>
+
+  <div id="results" hidden>
+    <div id="verdict" class="verdict" hidden></div>
+    <div id="tables"></div>
+    <p class="soft">Delay is from sending a picture until the headset's reply that all of it arrived. It leaves out drawing, encoding and decoding. A rate passes with at least 86 of 90 pictures a second, a typical delay up to 25 ms and a worst 5% up to 50 ms. Those limits are a judgement, not a standard.</p>
+    <div id="report" hidden>
+      <button id="copy">Copy results</button>
+      <textarea id="text" readonly aria-label="Results as text"></textarea>
+    </div>
+  </div>
+
+  <p class="soft" style="margin-top:36px">To find each other, the two devices swap connection details through EMQX's free public server, which others can listen to. The details include local network addresses but not your public one. Test data goes directly between the devices, and nothing is saved.</p>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const FPS = 90, RATES = [25, 50, 100, 150, 200, 250, 300], WARM = 1000, MEASURE = 3000, CHUNK = 64 * 1024, HEAD = 8;
+const MODES = [
+  { name: "reliable", title: "Everything arrives, in order", about: "Like today's connection: lost data is sent again, and later pictures wait for it." },
+  { name: "lossy", title: "Lost data is skipped", about: "Late pictures don't hold up new ones, but one lost piece loses its whole picture." },
+];
+const pause = ms => new Promise(r => setTimeout(r, ms));
+const status = text => $("status").textContent = text;
+let finished = false, failed = false;
+function fail(text) { if (finished || failed) return; failed = true; status(text); $("progress").hidden = true; $("again").hidden = false; }
+$("again").onclick = () => location.reload();
+
+// ---- finding each other: EMQX's public MQTT broker passes one offer and one answer, and keeps neither ----
+const random = () => [...crypto.getRandomValues(new Uint32Array(2))].map(n => n.toString(36)).join("");
+function signal(code, onMessage) {
+  const topic = `webxr-stream-speedtest/${code}`, utf8 = new TextEncoder();
+  const text = s => { const b = utf8.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+  const packet = (type, body) => { const size = []; let n = body.length; do { size.push(n % 128 | (n > 127 ? 128 : 0)); n >>= 7; } while (n); return new Uint8Array([type, ...size, ...body]); };
+  return new Promise((ok, no) => {
+    const ws = new WebSocket("wss://broker.emqx.io:8084/mqtt", "mqtt");
+    ws.binaryType = "arraybuffer";
+    let rest = [], beat;
+    const link = {
+      send: m => ws.send(packet(0x30, [...text(topic), ...utf8.encode(JSON.stringify(m))])),
+      close() { link.onlost = null; ws.close(); },
+    };
+    const late = setTimeout(() => { ws.close(); no(Error("The pairing server didn't answer")); }, 10000);
+    ws.onopen = () => ws.send(packet(0x10, [...text("MQTT"), 4, 2, 0, 60, ...text(random())]));
+    ws.onclose = () => { clearTimeout(late); clearInterval(beat); no(Error("The pairing server closed the connection")); link.onlost?.(); };
+    ws.onmessage = e => {
+      rest.push(...new Uint8Array(e.data));
+      while (true) { // one message can hold several packets, or part of one
+        let size = 0, i = 1;
+        for (let shift = 0; ; shift += 7) { if (i >= rest.length) return; size |= (rest[i] & 127) << shift; if (rest[i++] < 128) break; }
+        if (rest.length < i + size) return;
+        const type = rest[0] >> 4, body = rest.slice(i, i + size);
+        rest = rest.slice(i + size);
+        if (type === 2 && !body[1]) ws.send(packet(0x82, [0, 1, ...text(topic), 0]));
+        else if (type === 9 && body[2] < 3) { clearTimeout(late); beat = setInterval(() => ws.send(new Uint8Array([0xc0, 0])), 30000); ok(link); }
+        else if (type === 2 || type === 9) ws.close();
+        else if (type === 3) { let m; try { m = JSON.parse(new TextDecoder().decode(new Uint8Array(body.slice(2 + (body[0] << 8 | body[1]))))); } catch { continue; } onMessage(m); }
+      }
+    };
+  });
+}
+const newPeer = () => new RTCPeerConnection();
+async function describe(pc, description) { // everything goes in one message, so wait for the addresses
+  await pc.setLocalDescription(description);
+  if (pc.iceGatheringState !== "complete") await Promise.race([pause(3000), new Promise(r => pc.addEventListener("icegatheringstatechange", () => pc.iceGatheringState === "complete" && r()))]);
+  // Anyone can listen on a public broker, so only local addresses are sent.
+  const local = l => !l.startsWith("a=candidate:") || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|.+\.local$)/.test(l.split(" ")[4]);
+  return { type: description.type, sdp: pc.localDescription.sdp.split("\r\n").filter(local).join("\r\n") };
+}
+function watch(pc) {
+  pc.addEventListener("connectionstatechange", () => {
+    if (pc.connectionState === "failed") fail("The devices couldn't reach each other directly. Check that both are on the same Wi-Fi, and that it isn't a guest network.");
+    if (pc.connectionState === "disconnected") status("Connection interrupted…");
+  });
+}
+
+// ---- headset: creates the connection, and replies when a whole picture has arrived ----
+$("headset").onsubmit = async e => {
+  e.preventDefault();
+  const code = $("code").value;
+  $("choose").hidden = true;
+  status("Connecting…");
+  try {
+    const pc = newPeer();
+    watch(pc);
+    const control = pc.createDataChannel("control"), poses = pc.createDataChannel("poses", { ordered: false, maxRetransmits: 0 });
+    const parts = new Map();
+    for (const { name } of MODES) {
+      const c = pc.createDataChannel(name, name === "lossy" ? { ordered: false, maxRetransmits: 0 } : {});
+      c.binaryType = "arraybuffer";
+      c.onmessage = ({ data }) => {
+        const v = new DataView(data), id = v.getUint32(0), count = v.getUint32(4), got = (parts.get(id) || 0) + 1;
+        if (got < count) return parts.set(id, got);
+        parts.delete(id);
+        for (const old of parts.keys()) if (old < id - 200) parts.delete(old);
+        if (control.readyState === "open") control.send(String(id));
+      };
+    }
+    control.onopen = () => {
+      control.send(JSON.stringify({ agent: navigator.userAgent }));
+      link.close();
+      status("Connected. Keep the headset on until the test ends.");
+      navigator.wakeLock?.request("screen").catch(() => {});
+      const pose = new Uint8Array(1500); // head, hands and controllers go the other way during play
+      const t = setInterval(() => poses.readyState === "open" && poses.bufferedAmount < 10000 && poses.send(pose), 1000 / FPS);
+      control.onclose = () => { clearInterval(t); if (!finished) fail("The computer disconnected."); };
+    };
+    control.onmessage = ({ data }) => {
+      const m = JSON.parse(data);
+      if (m.done) finished = true;
+      status(m.done ? "Done. The results are on the computer." : m.status);
+    };
+    const me = random(), link = await signal(code, m => {
+      if (m.answers === me && pc.signalingState === "have-local-offer") pc.setRemoteDescription(m.description).catch(() => fail("The computer's reply couldn't be used."));
+    });
+    await link.send({ offer: me, description: await describe(pc, await pc.createOffer()) });
+    setTimeout(() => control.readyState !== "open" && fail("No connection. Check the code, and that both devices are on the same Wi-Fi."), 20000);
+  } catch (e) { console.error(e); fail("Couldn't reach the server that connects the two devices. Check the internet connection."); }
+};
+
+// ---- computer ----
+$("computer").onclick = async () => {
+  $("choose").hidden = true;
+  status("Getting a code…");
+  let taken = false, link;
+  const onMessage = async m => {
+    if (!m.offer || taken) return;
+    taken = true;
+    $("pair").hidden = true;
+    status("Connecting…");
+    try {
+      const pc = newPeer(), channels = {};
+      watch(pc);
+      pc.ondatachannel = ({ channel }) => {
+        channels[channel.label] = channel;
+        if (Object.keys(channels).length === 2 + MODES.length) { link.close(); run(pc, channels).catch(e => { console.error(e); fail(e.message); }); }
+      };
+      await pc.setRemoteDescription(m.description);
+      await link.send({ answers: m.offer, description: await describe(pc, await pc.createAnswer()) });
+      setTimeout(() => pc.connectionState !== "connected" && fail("No connection. Check that both devices are on the same Wi-Fi."), 25000);
+    } catch (e) { console.error(e); fail("The headset's connection details couldn't be used."); }
+  };
+  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, "0");
+  try { link = await signal(code, onMessage); } catch (e) { console.error(e); return fail("Couldn't reach the server that connects the two devices. Check the internet connection."); }
+  $("shown").textContent = code;
+  $("pair").hidden = false;
+  status("Waiting for the headset…");
+  link.onlost = () => { if (!taken) { $("pair").hidden = true; fail("Lost the connection to the pairing server, so this code no longer works."); } };
+};
+
+// A worker's timer keeps its pace better than the page's.
+function ticker(f) {
+  const url = URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 2)"], { type: "text/javascript" })), w = new Worker(url);
+  w.onmessage = f;
+  return () => { w.terminate(); URL.revokeObjectURL(url); };
+}
+const at = (sorted, part) => sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * part))] : null;
+
+async function run(pc, channels) {
+  const { control } = channels;
+  let nextId = 1, hidden = document.hidden, agent = "";
+  const flying = new Map(); // pictures sent and not yet reported as arrived
+  let arrived = () => {};
+  control.onmessage = ({ data }) => {
+    if (data[0] === "{") return agent = JSON.parse(data).agent;
+    const p = flying.get(+data);
+    if (p) { flying.delete(+data); arrived(p, performance.now()); }
+  };
+  control.onclose = () => fail("The headset disconnected.");
+  document.addEventListener("visibilitychange", () => hidden ||= document.hidden);
+  await Promise.all(Object.values(channels).map(c => c.readyState === "open" || new Promise(r => c.addEventListener("open", r))));
+  const noise = new Uint8Array(CHUNK);
+  crypto.getRandomValues(noise);
+  const tell = text => { status(text); if (control.readyState === "open") control.send(JSON.stringify({ status: text })); };
+
+  function sendPicture(channel, size, counted) {
+    const id = nextId++, room = CHUNK - HEAD, count = Math.ceil(size / room);
+    flying.set(id, { at: performance.now(), size, counted });
+    for (let i = 0; i < count; i++) {
+      const v = new DataView(noise.buffer);
+      v.setUint32(0, id); v.setUint32(4, count);
+      channel.send(noise.subarray(0, HEAD + Math.min(room, size - i * room))); // send() copies
+    }
+  }
+
+  async function step(mode, mbps) {
+    const channel = channels[mode.name], size = Math.round(mbps * 1e6 / 8 / FPS), delays = [], lossy = mode.name === "lossy";
+    const drained = performance.now() + 3000; // what the last rate left behind shouldn't count against this one
+    while ((channel.bufferedAmount || (!lossy && flying.size)) && performance.now() < drained) await pause(50);
+    await pause(200);
+    flying.clear();
+    let bytes = 0, lastAt = null, freeze = 0;
+    const start = performance.now(), from = start + WARM, to = from + MEASURE;
+    arrived = (p, now) => {
+      if (now >= from && now <= to) { if (lastAt) freeze = Math.max(freeze, now - lastAt); lastAt = now; }
+      if (p.counted) { delays.push(now - p.at); bytes += p.size; }
+    };
+    lastAt = from;
+    let slot = -1;
+    await new Promise((ok, no) => {
+      const stop = ticker(() => {
+        const now = performance.now(), s = Math.floor((now - start) * FPS / 1000);
+        if (failed || channel.readyState !== "open") { stop(); return no(Error("The connection was lost during the test.")); }
+        if (now >= to) { stop(); return ok(); }
+        if (s === slot) return;
+        slot = s; // a missed turn is a missed picture
+        if (lossy) for (const [id, p] of flying) if (now - p.at > 500) flying.delete(id); // it isn't coming
+        const waiting = lossy ? [...flying.values()].filter(p => now - p.at < 150).length : flying.size;
+        if (waiting > 6 || channel.bufferedAmount > size * 6) return; // webxr-stream also stops drawing at this point
+        try { sendPicture(channel, size, now >= from); } catch (e) { stop(); no(e); }
+      });
+    });
+    freeze = Math.max(freeze, to - lastAt);
+    await pause(500); // stragglers
+    arrived = () => {};
+    delays.sort((a, b) => a - b);
+    const shown = delays.length / (MEASURE / 1000), typical = at(delays, .5), worst = at(delays, .95);
+    return { mbps, got: bytes * 8 / MEASURE / 1000, shown, typical, worst, freeze, pass: shown >= 86 && typical <= 25 && worst <= 50 };
+  }
+
+  $("results").hidden = $("progress").hidden = false;
+  const steps = MODES.length * (RATES.length + 1);
+  let done = 0;
+  for (const mode of MODES) {
+    mode.rows = [];
+    const section = document.createElement("section");
+    section.innerHTML = `<h2>${mode.title}</h2><p class="soft">${mode.about}</p><div class="wide"><table><thead><tr><th>Sent<th>Arrived<th>Pictures a second<th>Typical delay<th>Worst 5%<th>Longest gap<th>Result</thead><tbody></tbody></table></div>`;
+    $("tables").append(section);
+    for (const mbps of [1, ...RATES]) {
+      tell(`Testing ${mbps} Mbps (${MODES.indexOf(mode) + 1} of ${MODES.length}: ${mode.title.toLowerCase()})`);
+      const r = await step(mode, mbps);
+      mode.rows.push(r);
+      const tr = section.querySelector("tbody").insertRow();
+      for (const t of cells(r)) tr.insertCell().textContent = t;
+      $("progress").value = ++done / steps;
+      if (r.shown < 45) break; // higher rates would only be worse
+    }
+    done = (MODES.indexOf(mode) + 1) * (RATES.length + 1);
+  }
+  const path = await route(pc);
+  finished = true;
+  control.send(JSON.stringify({ done: true }));
+  $("progress").hidden = true;
+  status(hidden ? "Done, but this window was hidden for part of the test, which can lower the numbers. Run it again with the window visible." : "Done.");
+  const best = MODES.map(m => { let b = 0; for (const r of m.rows.slice(1)) { if (!r.pass) break; b = r.mbps; } return b; }), top = Math.max(...best);
+  const verdict = top ? `Passed up to ${top} Mbps${top === RATES.at(-1) ? ", the highest rate tested" : ""}.` : `Didn't pass at ${RATES[0]} Mbps, the lowest rate tested.`;
+  $("verdict").hidden = false;
+  $("verdict").append(Object.assign(document.createElement("p"), { textContent: verdict }));
+  $("text").value = [verdict, ...MODES.map((m, i) => `${m.title}: ${best[i] ? `up to ${best[i]} Mbps` : "none passed"}`), `Route: ${path}`, hidden ? "Warning: the window was hidden for part of the test" : null, "",
+    ...MODES.flatMap(m => [m.title, "sent | arrived | pictures/s | typical | worst 5% | longest gap | result", ...m.rows.map(r => cells(r).join(" | ")), ""]),
+    `Computer: ${navigator.userAgent}`, `Headset: ${agent}`].filter(l => l !== null).join("\n");
+  $("report").hidden = $("again").hidden = false;
+}
+const ms = v => v === null ? "–" : `${v.toFixed(v < 10 ? 1 : 0)} ms`;
+const cells = r => [`${r.mbps} Mbps`, `${r.got.toFixed(r.got < 10 ? 1 : 0)} Mbps`, r.shown.toFixed(0), ms(r.typical), ms(r.worst), ms(r.freeze), r.mbps === 1 ? "Baseline" : r.pass ? "Pass" : "Fail"];
+
+async function route(pc) { // the types only, not the addresses, because results get shared
+  const all = await pc.getStats(), pair = all.get([...all.values()].find(s => s.type === "transport")?.selectedCandidatePairId);
+  if (!pair) return "unknown";
+  const [a, b] = [all.get(pair.localCandidateId), all.get(pair.remoteCandidateId)];
+  return `${a?.candidateType} to ${b?.candidateType} over ${a?.protocol}`;
+}
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("text").value); } catch { $("text").select(); document.execCommand("copy"); }
+  $("copy").textContent = "Copied";
+  setTimeout(() => $("copy").textContent = "Copy results", 1500);
+};
+}
+</script>
+</html>
