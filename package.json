@@ -1,6 +1,6 @@
 {
   "name": "webxr-stream",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Render a WebXR game on your computer and play it on a VR headset over Wi-Fi.",
   "keywords": [
     "webxr",
