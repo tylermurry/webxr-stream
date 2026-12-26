@@ -393,6 +393,7 @@ function streamHost(cfg) {
   // The headset reports when each picture landed and how long it took to decode. When either starts taking longer
   // than it did at its best, a queue is forming, so we back off before it is seen as lag. Otherwise we creep up.
   const FLOOR = 10, CEILING = cfg.mbps ?? 300, START = Math.min(200, CEILING);
+  const LOW = Math.min(20, CEILING), ENOUGH = Math.min(25, CEILING); // below LOW the picture gets smaller; from ENOUGH one cut doesn't do that again
   const middle = list => list.length ? list.sort((a, b) => a - b)[list.length >> 1] : null;
   class Delay { // how much longer than its recent best something takes
     list = []; bests = []; extra = 0; high = 0;
@@ -458,6 +459,11 @@ function streamHost(cfg) {
     quiet++;
     if (rate > trouble * 1.15) { trouble = Infinity; patience = 10; } // the old limit is gone
     if (extra() > allowed - 3) { held = slower(); return; } // close to the edge: stay here
+    if (rate < ENOUGH && used < rate * 0.7) { // a calm scene says nothing about what fits, so ease back up after a while, or the picture would stay small for good
+      held = null;
+      if (quiet >= patience && quiet % 2 === 0) setRate(Math.min(rate * 1.15, ENOUGH));
+      return;
+    }
     if (short) { held = "computer"; return; } // more bitrate would only slow the encoder down
     if (rate >= CEILING) { held = null; return; }
     if (used < rate * 0.7) { held = null; return; } // the picture doesn't need more than this
@@ -471,7 +477,7 @@ function streamHost(cfg) {
   // If smaller doesn't help, the time goes into the game's own code, so go back to the sharper size. Full size is tried again later.
   let slow = 0, askedLower = 0, calm = 0, calmWait = 20, trial = null, leaveIt = 0, retry = 0, wait = 45, stats = null, delays = [], blocked = 0, encodes = [], draws = [], bytes = 0, timing = null;
   setInterval(() => {
-    const n = made, asked = poses, stuck = blocked > fps * 0.1, tidy = v => +(v ?? 0).toFixed(1), tight = cfg.adaptive && rate < Math.min(20, CEILING);
+    const n = made, asked = poses, stuck = blocked > fps * 0.1, tidy = v => +(v ?? 0).toFixed(1), tight = cfg.adaptive && rate < LOW;
     timing = { drawn: n, draw: tidy(middle(draws)), encode: tidy(middle(encodes)), network: tidy(middle(delays)), networkExtra: tidy(network.extra), decodeExtra: tidy(decoder.extra), mbps: tidy(bytes * 8 / 1e6) };
     made = poses = blocked = bytes = 0; delays = []; encodes = []; draws = [];
     if (session && stats && asked) say({ type: "telemetry", ...window.webxrStream.stats });
@@ -490,7 +496,7 @@ function streamHost(cfg) {
     if (slow >= 3 && !trial) {
       slow = 0;
       if (fps > 73 && !tight && !askedLower) { askedLower = fps; calm = 0; say({ type: "settings", fps: 72 }); }
-      else if (scale > 0.75 && (tight || !leaveIt)) { trial = { before: n, from: scale, after: [], age: 0 }; resize(+(scale - 0.1).toFixed(1)); retry = wait; wait = Math.min(wait * 2, 600); }
+      else if (scale > 0.75 && (tight || !leaveIt)) { trial = { before: n, from: scale, after: [], age: 0 }; resize(+(scale - 0.1).toFixed(1)); if (tight) retry = 20; else { retry = wait; wait = Math.min(wait * 2, 600); } }
     } else if (scale < 1 && !tight && --retry <= 0) { resize(1); slow = 0; }
   }, 1000);
   let poses = 0;
