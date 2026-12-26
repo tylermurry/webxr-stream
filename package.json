@@ -1,0 +1,45 @@
+{
+  "name": "webxr-stream",
+  "version": "0.1.0",
+  "description": "Render a WebXR game on your computer and play it on a VR headset over Wi-Fi.",
+  "keywords": [
+    "webxr",
+    "vr",
+    "streaming",
+    "headset",
+    "vite-plugin",
+    "threejs",
+    "aframe",
+    "babylonjs"
+  ],
+  "author": "Tyler Murry",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./vite": {
+      "types": "./src/vite.d.ts",
+      "default": "./src/vite.js"
+    }
+  },
+  "bin": {
+    "webxr-stream": "src/cli.js"
+  },
+  "files": [
+    "src",
+    "web"
+  ],
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "example": "vite example"
+  },
+  "devDependencies": {
+    "three": "^0.185.0",
+    "vite": "^7.3.8"
+  }
+}
